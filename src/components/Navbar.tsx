@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, CalendarCheck } from "lucide-react";
+import { Sparkles, CalendarCheck, Lock } from "lucide-react";
 import { LinkSpinner } from "@/components/LinkSpinner";
 
 export function Navbar() {
@@ -56,7 +56,7 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             href="/passport"
             className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-ivory/90 transition hover:border-gold/40 hover:text-gold-light md:hidden"
@@ -69,13 +69,29 @@ export function Navbar() {
           </Link>
           <Link
             href="/book"
-            className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-obsidian shadow-lg shadow-gold/15 transition hover:bg-gold-light sm:px-5 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-2 text-xs font-semibold text-obsidian shadow-lg shadow-gold/15 transition hover:bg-gold-light sm:px-5 sm:text-sm"
           >
             <LinkSpinner
               className="h-4 w-4"
               fallback={<CalendarCheck className="h-4 w-4" />}
             />
             Đặt lịch
+          </Link>
+          <Link
+            href="/admin"
+            title="Quản trị tiệm"
+            aria-label="Quản trị tiệm"
+            className={`inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition md:w-auto md:px-3.5 ${
+              pathname.startsWith("/admin")
+                ? "border-gold/60 bg-gold/15 text-gold-light"
+                : "border-border-subtle bg-surface text-muted hover:border-gold/40 hover:text-ivory"
+            }`}
+          >
+            <LinkSpinner
+              className="h-3.5 w-3.5 text-gold"
+              fallback={<Lock className="h-3.5 w-3.5" />}
+            />
+            <span className="hidden md:inline">Quản trị</span>
           </Link>
         </div>
       </div>

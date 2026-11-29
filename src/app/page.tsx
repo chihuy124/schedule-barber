@@ -468,6 +468,9 @@ export default async function HomePage() {
               <Link href="/passport" className="text-ivory/85 hover:text-gold-light">
                 → Tra cứu Hồ sơ kiểu tóc (SĐT)
               </Link>
+              <Link href="/admin" className="text-muted hover:text-gold-light">
+                → Quản trị tiệm (Dành cho thợ)
+              </Link>
             </div>
           </div>
         </div>

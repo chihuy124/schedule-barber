@@ -22,7 +22,11 @@ import {
 } from "lucide-react";
 import type { BookingWithDetails, PaymentQrMode, TimeSlot } from "@/lib/types";
 import { buildVietQrUrl, findBankByBin } from "@/lib/vietqr";
-import { downloadQrImageAsPng } from "@/lib/qr-download";
+import {
+  renderStaticQrPng,
+  renderVietQrCardPng,
+  saveImageBlob,
+} from "@/lib/qr-download";
 import {
   addDaysToDate,
   BOOKING_STATUS_META,
@@ -61,6 +65,7 @@ export function BookingDetailClient({
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [downloadedQr, setDownloadedQr] = useState(false);
+  const [qrDownloadError, setQrDownloadError] = useState<string | null>(null);
 
   // Reschedule state
   const [showReschedule, setShowReschedule] = useState(false);
@@ -161,13 +166,31 @@ export function BookingDetailClient({
   const handleDownloadQr = async () => {
     if (!resolvedQrUrl || downloadingQr) return;
     setDownloadingQr(true);
+    setQrDownloadError(null);
     try {
-      await downloadQrImageAsPng(
-        resolvedQrUrl,
+      const blob = isDynamicVietQr
+        ? await renderVietQrCardPng({
+            bankBin: shop.payment_bank_bin!,
+            accountNo: shop.payment_account_no!,
+            accountName: shop.payment_account_name,
+            bankName: bankInfo ? `${bankInfo.name} (${bankInfo.shortName})` : null,
+            amount: booking.total_price,
+            addInfo: transferMemo,
+            shopName: shop.name,
+          })
+        : await renderStaticQrPng(resolvedQrUrl);
+      const result = await saveImageBlob(
+        blob,
         `QR-KenBarbershop-${booking.code}.png`
       );
-      setDownloadedQr(true);
-      setTimeout(() => setDownloadedQr(false), 2200);
+      if (result !== "cancelled") {
+        setDownloadedQr(true);
+        setTimeout(() => setDownloadedQr(false), 2200);
+      }
+    } catch {
+      setQrDownloadError(
+        "Không tải được ảnh. Bạn có thể chụp màn hình mã QR để lưu lại."
+      );
     } finally {
       setDownloadingQr(false);
     }
@@ -426,11 +449,16 @@ export function BookingDetailClient({
                       <Download className="h-3.5 w-3.5" />
                     )}
                     {downloadingQr
-                      ? "Đang tải..."
+                      ? "Đang tạo ảnh..."
                       : downloadedQr
-                        ? "Đã tải mã QR"
+                        ? "Đã lưu mã QR"
                         : "Tải mã QR"}
                   </button>
+                  {qrDownloadError && (
+                    <p className="max-w-[13rem] text-center text-[11px] leading-snug text-red-300">
+                      {qrDownloadError}
+                    </p>
+                  )}
                 </div>
                 <div className="flex-1 space-y-2.5 text-center sm:text-left">
                   <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">

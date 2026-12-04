@@ -96,6 +96,31 @@ export interface BookingWithDetails extends Booking {
   barber_name: string;
   barber_title: string;
   latest_hair_record?: HairRecord | null;
+  /** Hair record saved specifically for THIS booking (latest one), if any */
+  booking_hair_record?: HairRecord | null;
+}
+
+export interface AdminBookingDetailResponse {
+  booking: BookingWithDetails;
+  customer: {
+    id: number;
+    name: string;
+    phone: string;
+    notes: string | null;
+    created_at: string;
+  };
+  stats: {
+    total_bookings: number;
+    completed_count: number;
+    no_show_count: number;
+    cancelled_count: number;
+    total_spent: number;
+    first_visit_date: string | null;
+    hair_record_count: number;
+  };
+  booking_hair_records: HairRecord[];
+  latest_other_hair_record: HairRecord | null;
+  recent_bookings: BookingWithDetails[];
 }
 
 export interface HairRecord {

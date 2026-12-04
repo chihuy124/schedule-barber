@@ -138,6 +138,7 @@ export async function GET(request: NextRequest) {
     // Attach latest hair record for each customer in the result set
     const customerIds = Array.from(new Set(bookings.map((b) => b.customer_id)));
     const latestByCustomer = new Map<number, HairRecord>();
+    const latestByBooking = new Map<number, HairRecord>();
 
     if (customerIds.length > 0) {
       const placeholders = customerIds.map(() => "?").join(",");
@@ -154,12 +155,16 @@ export async function GET(request: NextRequest) {
         if (!latestByCustomer.has(rec.customer_id)) {
           latestByCustomer.set(rec.customer_id, rec);
         }
+        if (rec.booking_id && !latestByBooking.has(rec.booking_id)) {
+          latestByBooking.set(rec.booking_id, rec);
+        }
       }
     }
 
     const enriched = bookings.map((b) => ({
       ...b,
       latest_hair_record: latestByCustomer.get(b.customer_id) ?? null,
+      booking_hair_record: latestByBooking.get(b.id) ?? null,
     }));
 
     return NextResponse.json({

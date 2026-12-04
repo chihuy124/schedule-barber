@@ -30,11 +30,18 @@ import {
   ChevronRight,
   Pencil,
   Download,
+  Eye,
+  Sparkles,
 } from "lucide-react";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
+import { BookingDetailModal } from "@/components/BookingDetailModal";
 import { buildVietQrUrl, VIETQR_BANKS } from "@/lib/vietqr";
-import { downloadQrImageAsPng } from "@/lib/qr-download";
+import {
+  renderStaticQrPng,
+  renderVietQrCardPng,
+  saveImageBlob,
+} from "@/lib/qr-download";
 import { compressImageFile } from "@/lib/image-compress";
 import type {
   Barber,
@@ -168,6 +175,12 @@ export function AdminDashboardClient({
   const [walkInSubmitting, setWalkInSubmitting] = useState(false);
 
   // Hair Passport Modal state
+  // Booking detail popup state
+  const [detailSnapshot, setDetailSnapshot] =
+    useState<BookingWithDetails | null>(null);
+  const [detailFocusHair, setDetailFocusHair] = useState(false);
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+
   const [passportBooking, setPassportBooking] =
     useState<BookingWithDetails | null>(null);
   const [styleName, setStyleName] = useState("");
@@ -532,6 +545,17 @@ export function AdminDashboardClient({
     }
   };
 
+  // Open / close Booking Detail popup
+  const openBookingDetail = (bk: BookingWithDetails, focusHair = false) => {
+    setDetailSnapshot(bk);
+    setDetailFocusHair(focusHair);
+  };
+
+  const closeBookingDetail = useCallback(() => {
+    setDetailSnapshot(null);
+    setDetailFocusHair(false);
+  }, []);
+
   // Open Hair Passport modal for a booking
   const openPassportModal = (bk: BookingWithDetails) => {
     setPassportBooking(bk);
@@ -591,6 +615,7 @@ export function AdminDashboardClient({
       });
       if (res.ok) {
         setPassportBooking(null);
+        setDetailRefreshKey((k) => k + 1);
         await reloadCurrentBookings();
         showToast("Đã lưu Hồ sơ kiểu tóc cho khách!");
       } else {
@@ -669,8 +694,8 @@ export function AdminDashboardClient({
       return;
     }
     const parsedDuration = Math.round(Number(editSvcDuration));
-    if (!Number.isFinite(parsedDuration) || parsedDuration < 10 || parsedDuration > 240) {
-      setEditSvcError("Thời lượng phải từ 10 đến 240 phút.");
+    if (!Number.isFinite(parsedDuration) || parsedDuration < 10 || parsedDuration > 480) {
+      setEditSvcError("Thời lượng phải từ 10 đến 480 phút (8 tiếng).");
       return;
     }
     const parsedPrice = Math.round(Number(editSvcPrice));
@@ -1483,7 +1508,30 @@ export function AdminDashboardClient({
                 return (
                   <div
                     key={bk.id}
-                    className="card-classic rounded-2xl p-4 sm:p-5 space-y-3.5"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Xem chi tiết lịch hẹn của ${bk.customer_name}`}
+                    onClick={(e) => {
+                      // Ignore clicks on inner action buttons / links
+                      if (
+                        (e.target as HTMLElement).closest(
+                          "button, a, input, select, label, textarea"
+                        )
+                      ) {
+                        return;
+                      }
+                      openBookingDetail(bk);
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        e.target === e.currentTarget &&
+                        (e.key === "Enter" || e.key === " ")
+                      ) {
+                        e.preventDefault();
+                        openBookingDetail(bk);
+                      }
+                    }}
+                    className="card-classic cursor-pointer rounded-2xl p-4 sm:p-5 space-y-3.5 transition hover:bg-white/[0.015] focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold/70"
                   >
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                       <div className="flex items-start gap-3.5">
@@ -1560,15 +1608,36 @@ export function AdminDashboardClient({
                         </div>
                       </div>
 
-                      {/* Hair Passport quick action */}
-                      <button
-                        type="button"
-                        onClick={() => openPassportModal(bk)}
-                        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-gold/35 bg-gold/10 px-3 py-2 text-xs font-semibold text-gold-light transition hover:bg-gold hover:text-obsidian"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Lưu Hồ sơ tóc
-                      </button>
+                      {/* Detail & Hair Passport quick actions */}
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+                        <button
+                          type="button"
+                          onClick={() => openBookingDetail(bk)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-ivory transition hover:border-gold/40 hover:text-gold-light"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Chi tiết
+                        </button>
+                        {bk.booking_hair_record ? (
+                          <button
+                            type="button"
+                            onClick={() => openBookingDetail(bk, true)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Xem hồ sơ tóc
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openPassportModal(bk)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-gold/35 bg-gold/10 px-3 py-2 text-xs font-semibold text-gold-light transition hover:bg-gold hover:text-obsidian"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            Lưu Hồ sơ tóc
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Action buttons */}
@@ -2086,6 +2155,7 @@ export function AdminDashboardClient({
             <input
               type="number"
               min={10}
+              max={480}
               step={5}
               value={newSvcDuration}
               onChange={(e) => setNewSvcDuration(Number(e.target.value))}
@@ -2500,15 +2570,29 @@ export function AdminDashboardClient({
                   disabled={isPending("qr:download")}
                   onClick={() =>
                     runWithPending("qr:download", async () => {
-                      await downloadQrImageAsPng(
-                        buildVietQrUrl({
+                      try {
+                        const bank = VIETQR_BANKS.find(
+                          (b) => b.bin === paymentBankBin
+                        );
+                        const blob = await renderVietQrCardPng({
                           bankBin: paymentBankBin,
                           accountNo: paymentAccountNo,
                           accountName: paymentAccountName,
-                        }),
-                        "QR-KenBarbershop.png"
-                      );
-                      showToast("Đã tải ảnh mã QR của tiệm!");
+                          bankName: bank
+                            ? `${bank.name} (${bank.shortName})`
+                            : null,
+                          shopName: shopName || initialSettings.name,
+                        });
+                        const result = await saveImageBlob(
+                          blob,
+                          "QR-KenBarbershop.png"
+                        );
+                        if (result !== "cancelled") {
+                          showToast("Đã lưu ảnh mã QR của tiệm!");
+                        }
+                      } catch {
+                        showToast("Không tạo được ảnh mã QR, vui lòng thử lại.");
+                      }
                     })
                   }
                   className="inline-flex items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-gold-light hover:bg-gold hover:text-obsidian disabled:opacity-50"
@@ -2557,11 +2641,18 @@ export function AdminDashboardClient({
                     disabled={isPending("qr:download")}
                     onClick={() =>
                       runWithPending("qr:download", async () => {
-                        await downloadQrImageAsPng(
-                          paymentQrUrl,
-                          "QR-KenBarbershop.png"
-                        );
-                        showToast("Đã tải ảnh mã QR!");
+                        try {
+                          const blob = await renderStaticQrPng(paymentQrUrl);
+                          const result = await saveImageBlob(
+                            blob,
+                            "QR-KenBarbershop.png"
+                          );
+                          if (result !== "cancelled") {
+                            showToast("Đã lưu ảnh mã QR!");
+                          }
+                        } catch {
+                          showToast("Không tạo được ảnh mã QR, vui lòng thử lại.");
+                        }
                       })
                     }
                     className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-ivory hover:border-gold/40 hover:text-gold-light disabled:opacity-50"
@@ -2830,7 +2921,7 @@ export function AdminDashboardClient({
             type="number"
             required
             min={10}
-            max={240}
+            max={480}
             step={5}
             value={editSvcDuration}
             onChange={(e) => {
@@ -2957,78 +3048,106 @@ export function AdminDashboardClient({
   </div>
 )}
 
-{/* MODAL: ADD WALK-IN CUSTOMER */ }
-{
-  showWalkIn && (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+{/* MODAL: ADD WALK-IN CUSTOMER */}
+{showWalkIn && (() => {
+  const activeServices = services.filter((s) => s.is_active);
+  const pickedServices = activeServices.filter((s) =>
+    walkInServiceIds.includes(s.id)
+  );
+  const walkInTotalMinutes = pickedServices.reduce(
+    (sum, s) => sum + s.duration_minutes,
+    0
+  );
+  const walkInTotalPrice = pickedServices.reduce((sum, s) => sum + s.price, 0);
+  const fieldClass =
+    "mt-1 block h-11 w-full min-w-0 rounded-xl border border-border-subtle bg-obsidian px-3 text-base text-ivory focus:border-gold focus:outline-none sm:text-sm";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={() => setShowWalkIn(false)}
+    >
       <form
         onSubmit={handleCreateWalkIn}
-        className="card-classic w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+        className="card-classic flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:max-h-[88vh] sm:rounded-3xl"
       >
-        <div className="flex items-center justify-between">
-          <h3 className="font-serif text-xl font-bold text-ivory">
-            Thêm Khách Vãng Lai (Walk-in)
-          </h3>
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="font-serif text-lg font-bold text-ivory sm:text-xl">
+              Thêm Khách Vãng Lai
+            </h3>
+            <p className="text-xs text-muted">
+              Ngày {formatDateVi(selectedDate, today)}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setShowWalkIn(false)}
-            className="text-muted hover:text-ivory"
+            aria-label="Đóng"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-surface text-muted hover:text-ivory"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="text-xs text-muted">Tên khách</label>
-            <input
-              type="text"
-              required
-              value={walkInName}
-              onChange={(e) => setWalkInName(e.target.value)}
-              placeholder="Anh Hùng"
-              className="mt-1 w-full rounded-xl border border-border-subtle bg-obsidian px-3 py-2 text-sm text-ivory"
-            />
+        {/* Scrollable body */}
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label className="text-xs text-muted">Tên khách</label>
+              <input
+                type="text"
+                required
+                value={walkInName}
+                onChange={(e) => setWalkInName(e.target.value)}
+                placeholder="Anh Hùng"
+                className={fieldClass}
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="text-xs text-muted">Số điện thoại</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={walkInPhone}
+                onChange={(e) => {
+                  const next = sanitizePhoneInput(e.target.value);
+                  setWalkInPhone(next);
+                  if (walkInPhoneError && isValidVietnamesePhone(next)) {
+                    setWalkInPhoneError(null);
+                  }
+                }}
+                onBlur={() => {
+                  if (walkInPhone && !isValidVietnamesePhone(walkInPhone)) {
+                    setWalkInPhoneError(PHONE_ERROR_MESSAGE);
+                  }
+                }}
+                placeholder="0909123456"
+                className={`${fieldClass} ${
+                  walkInPhoneError ? "border-red-500/70 focus:border-red-400" : ""
+                }`}
+              />
+              {walkInPhoneError && (
+                <p className="mt-1 text-[11px] text-red-400">{walkInPhoneError}</p>
+              )}
+            </div>
           </div>
-          <div>
-            <label className="text-xs text-muted">Số điện thoại</label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              required
-              value={walkInPhone}
-              onChange={(e) => {
-                const next = sanitizePhoneInput(e.target.value);
-                setWalkInPhone(next);
-                if (walkInPhoneError && isValidVietnamesePhone(next)) {
-                  setWalkInPhoneError(null);
-                }
-              }}
-              onBlur={() => {
-                if (walkInPhone && !isValidVietnamesePhone(walkInPhone)) {
-                  setWalkInPhoneError(PHONE_ERROR_MESSAGE);
-                }
-              }}
-              placeholder="0909123456"
-              className={`mt-1 w-full rounded-xl border bg-obsidian px-3 py-2 text-sm text-ivory focus:outline-none ${
-                walkInPhoneError
-                  ? "border-red-500/70 focus:border-red-400"
-                  : "border-border-subtle focus:border-gold"
-              }`}
-            />
-            {walkInPhoneError && (
-              <p className="mt-1 text-[11px] text-red-400">{walkInPhoneError}</p>
-            )}
-          </div>
-        </div>
 
-        <div>
-          <label className="text-xs text-muted">Chọn dịch vụ</label>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {services
-              .filter((s) => s.is_active)
-              .map((s) => {
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-muted">Chọn dịch vụ</label>
+              {pickedServices.length > 0 && (
+                <span className="text-[11px] text-gold-light">
+                  Đã chọn {pickedServices.length}
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+              {activeServices.map((s) => {
                 const active = walkInServiceIds.includes(s.id);
                 return (
                   <button
@@ -3041,75 +3160,138 @@ export function AdminDashboardClient({
                           : [...prev, s.id]
                       )
                     }
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs ${active
-                      ? "border-gold bg-gold/20 text-gold-light"
-                      : "border-border-subtle bg-obsidian text-muted"
-                      }`}
+                    className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      active
+                        ? "border-gold bg-gold/15"
+                        : "border-border-subtle bg-obsidian hover:border-gold/40"
+                    }`}
                   >
-                    {s.name} ({s.duration_minutes}p)
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                        active
+                          ? "border-gold bg-gold text-obsidian"
+                          : "border-zinc-600 text-transparent"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block break-words text-xs font-medium leading-snug ${
+                          active ? "text-gold-light" : "text-ivory/90"
+                        }`}
+                      >
+                        {s.name}
+                      </span>
+                      <span className="block text-[11px] text-muted">
+                        {s.duration_minutes}p · {formatVND(s.price)}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
+            </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <label className="text-xs text-muted">Giờ bắt đầu</label>
+              <input
+                type="time"
+                value={walkInTime}
+                onChange={(e) => setWalkInTime(e.target.value)}
+                className={`${fieldClass} appearance-none`}
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="text-xs text-muted">Trạng thái</label>
+              <select
+                value={walkInStatus}
+                onChange={(e) =>
+                  setWalkInStatus(
+                    e.target.value as "in_progress" | "arrived" | "confirmed"
+                  )
+                }
+                className={fieldClass}
+              >
+                <option value="in_progress">Đang cắt ngay</option>
+                <option value="arrived">Đang ngồi chờ</option>
+                <option value="confirmed">Đặt giờ sau</option>
+              </select>
+            </div>
+          </div>
+
+          {activeBarbers.length > 1 && (
+            <div className="min-w-0">
+              <label className="text-xs text-muted">Thợ phụ trách</label>
+              <select
+                value={walkInBarberId}
+                onChange={(e) => setWalkInBarberId(Number(e.target.value))}
+                className={fieldClass}
+              >
+                {activeBarbers.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-muted">Giờ bắt đầu</label>
-            <input
-              type="time"
-              value={walkInTime}
-              onChange={(e) => setWalkInTime(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-border-subtle bg-obsidian px-3 py-2 text-sm text-ivory"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted">Trạng thái ngay</label>
-            <select
-              value={walkInStatus}
-              onChange={(e) =>
-                setWalkInStatus(
-                  e.target.value as "in_progress" | "arrived" | "confirmed"
-                )
-              }
-              className="mt-1 w-full rounded-xl border border-border-subtle bg-obsidian px-3 py-2 text-sm text-ivory"
-            >
-              <option value="in_progress">Đang cắt ngay</option>
-              <option value="arrived">Đang ngồi chờ</option>
-              <option value="confirmed">Đặt giờ sau</option>
-            </select>
-          </div>
+        {/* Sticky footer */}
+        <div className="space-y-2.5 border-t border-white/10 bg-charcoal/95 px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3">
+          {pickedServices.length > 0 && (
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted">
+                {pickedServices.length} dịch vụ · {walkInTotalMinutes} phút
+              </span>
+              <span className="font-semibold text-gold-light">
+                {formatVND(walkInTotalPrice)}
+              </span>
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={walkInSubmitting || walkInServiceIds.length === 0}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-3 text-sm font-semibold text-obsidian hover:bg-gold-light disabled:opacity-50"
+          >
+            {walkInSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {walkInServiceIds.length === 0
+              ? "Chọn ít nhất 1 dịch vụ"
+              : "Lưu khách vãng lai"}
+          </button>
         </div>
-
-        {activeBarbers.length > 1 && (
-          <div>
-            <label className="text-xs text-muted">Thợ phụ trách</label>
-            <select
-              value={walkInBarberId}
-              onChange={(e) => setWalkInBarberId(Number(e.target.value))}
-              className="mt-1 w-full rounded-xl border border-border-subtle bg-obsidian px-3 py-2 text-sm text-ivory"
-            >
-              {activeBarbers.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={walkInSubmitting || walkInServiceIds.length === 0}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-3 text-sm font-semibold text-obsidian hover:bg-gold-light disabled:opacity-50"
-        >
-          {walkInSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Lưu khách vãng lai
-        </button>
       </form>
     </div>
-  )
-}
+  );
+})()}
+
+{/* MODAL: BOOKING DETAIL */}
+{detailSnapshot && (
+  <BookingDetailModal
+    booking={
+      bookings.find((b) => b.id === detailSnapshot.id) ?? detailSnapshot
+    }
+    services={services}
+    today={today}
+    focusHair={detailFocusHair}
+    refreshKey={detailRefreshKey}
+    onClose={closeBookingDetail}
+    onSelectBooking={(b) => openBookingDetail(b)}
+    onUpdateStatus={async (b, status) => {
+      await handleUpdateBookingStatus(b, status);
+      setDetailRefreshKey((k) => k + 1);
+    }}
+    onUpdatePayment={async (b, paymentStatus, paymentMethod) => {
+      await handleUpdatePayment(b, paymentStatus, paymentMethod);
+      setDetailRefreshKey((k) => k + 1);
+    }}
+    onSaveHairRecord={(b) => openPassportModal(b)}
+    isPending={isPending}
+    isAnyPendingWithPrefix={isAnyPendingWithPrefix}
+  />
+)}
 
 {/* MODAL: SAVE HAIR PASSPORT RECORD */ }
 {

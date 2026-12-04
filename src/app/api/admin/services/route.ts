@@ -10,7 +10,11 @@ const createServiceSchema = z.object({
   name: z.string().trim().min(2, "Nhập tên dịch vụ"),
   description: z.string().trim().max(400).optional().default(""),
   category: z.string().trim().min(1).optional().default("Cắt & Tạo kiểu"),
-  duration_minutes: z.number().int().min(10).max(240),
+  duration_minutes: z
+    .number()
+    .int()
+    .min(10, "Thời lượng tối thiểu 10 phút.")
+    .max(480, "Thời lượng tối đa 480 phút (8 tiếng)."),
   price: z.number().int().min(0),
   is_popular: z.boolean().optional().default(false),
 });
@@ -24,7 +28,7 @@ const patchServiceSchema = z.object({
     .number()
     .int()
     .min(10, "Thời lượng tối thiểu 10 phút.")
-    .max(240, "Thời lượng tối đa 240 phút.")
+    .max(480, "Thời lượng tối đa 480 phút (8 tiếng).")
     .optional(),
   price: z.number().int().min(0, "Giá không được âm.").optional(),
   is_popular: z.boolean().optional(),

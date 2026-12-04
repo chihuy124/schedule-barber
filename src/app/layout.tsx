@@ -11,7 +11,11 @@ const beVietnam = Be_Vietnam_Pro({
   display: "swap",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://ken-barber-shop.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Ken Barbershop — Đặt Lịch Cắt Tóc Quý Ông",
   description:
     "Đặt lịch cắt tóc trực tuyến tại Ken Barbershop trong 30 giây. Xem trạng thái ghế trực tiếp, đặt lại 1 chạm và lưu giữ Hồ sơ kiểu tóc cá nhân.",
@@ -19,6 +23,10 @@ export const metadata: Metadata = {
     title: "Ken Barbershop — Đặt Lịch Cắt Tóc Quý Ông",
     description:
       "Đặt lịch cắt tóc trực tuyến trong 30 giây. Xem trạng thái ghế trực tiếp và lưu giữ Hồ sơ kiểu tóc.",
+    url: SITE_URL,
+    siteName: "Ken Barbershop",
+    locale: "vi_VN",
+    type: "website",
     images: [{ url: "/images/ken-logo-badge.png", width: 512, height: 512 }],
   },
 };
